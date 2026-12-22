@@ -1,0 +1,10 @@
+{
+  "uuid": "<vless-uuid>",
+  "ws_path": "/sync",
+  "upstream": {
+    "type": "https-connect",
+    "host": "<token>.<edge-host>",
+    "port": 7131,
+    "sni": "<token>.<edge-host>"
+  }
+}
