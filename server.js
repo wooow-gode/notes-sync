@@ -54,13 +54,14 @@ async function buildConfig() {
     const ovpn = Buffer.from(s.openvpn_config_base64, 'base64').toString();
     const proto = ovpn.match(/^proto\s+(\S+)/m);
     const remote = ovpn.match(/^remote\s+\S+\s+(\d+)/m);
-    if (!proto || proto[1] !== 'tcp' || !remote) continue;
-    cand.push({ s, ovpn, port: remote[1], score: s.speed_bps || 0 });
+    if (!proto || !['tcp','udp'].includes(proto[1]) || !remote) continue;
+    cand.push({ s, ovpn, port: remote[1], proto: proto[1], score: s.speed_bps || 0 });
   }
   cand.sort((a, b) => b.score - a.score);
   const chosen = [];
-  for (const c of cand.slice(0, 24)) {
-    if (chosen.length >= 6) break;
+  for (const c of cand.slice(0, 40)) {
+    if (chosen.length >= 8) break;
+    if (chosen.filter(x=>x.proto===c.proto).length >= 4) continue;
     try {
       const r = await getJSON(`https://api.ipquery.io/${c.s.ip}`, 15000);
       const risk = r.risk || {};
@@ -83,7 +84,7 @@ async function buildConfig() {
     console.log('chosen', name, c.isp);
     out.push(
       `  - name: ${name}`, '    type: openvpn', `    server: ${c.s.ip}`,
-      `    port: ${c.port}`, '    proto: tcp', '    cipher: AES-128-CBC',
+      `    port: ${c.port}`, `    proto: ${c.proto}`, '    cipher: AES-128-CBC',
       '    data-ciphers: [AES-128-CBC]', '    auth: SHA1',
       '    username: vpn', '    password: vpn',
     );
