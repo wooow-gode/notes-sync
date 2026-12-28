@@ -132,7 +132,7 @@ async function main() {
   const child = spawn(MIHOMO_BIN, ['-f', '/tmp/config.yaml'], { stdio: 'inherit' });
   child.on('exit', (code) => { console.error('mihomo exited', code); process.exit(1); });
   const server = http.createServer((req, res) => {
-    if (req.url === `/sub/${UUID}` && SUB_YAML) {
+    if ((req.url === `/sub/${UUID}` || req.url === `/sub/${UUID}.yaml`) && SUB_YAML) {
       res.writeHead(200, { 'Content-Type': 'text/yaml', 'Subscription-Userinfo': 'upload=0; download=0; total=0; expire=0' });
       res.end(SUB_YAML);
       return;
