@@ -55,7 +55,7 @@ async function buildConfig() {
     const proto = ovpn.match(/^proto\s+(\S+)/m);
     const remote = ovpn.match(/^remote\s+\S+\s+(\d+)/m);
     if (!proto || proto[1] !== 'tcp' || !remote) continue;
-    cand.push({ s, ovpn, port: remote[1], score: s.score || 0 });
+    cand.push({ s, ovpn, port: remote[1], score: s.speed_bps || 0 });
   }
   cand.sort((a, b) => b.score - a.score);
   const chosen = [];
@@ -92,7 +92,7 @@ async function buildConfig() {
       for (const line of block(c.ovpn, tag).split('\n')) out.push('      ' + line);
     }
   }
-  out.push('proxy-groups:', '  - name: HOME', '    type: fallback', '    proxies:');
+  out.push('proxy-groups:', '  - name: HOME', '    type: url-test', '    tolerance: 50', '    proxies:');
   for (const n of names) out.push(`      - ${n}`);
   out.push('    url: https://www.gstatic.com/generate_204', '    interval: 120',
     '    lazy: false', 'rules:', '  - MATCH,HOME');
