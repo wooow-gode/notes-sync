@@ -21,6 +21,7 @@ const cfg = JSON.parse(process.env.CONFIG_JSON || '{}');
 const UUID = cfg.uuid;
 const WS_PATH = cfg.ws_path || '/sync';
 if (!UUID) { console.error('CONFIG_JSON uuid missing'); process.exit(1); }
+let SUB_YAML = '';
 
 function getJSON(url, timeout = 30000) {
   return new Promise((resolve, reject) => {
@@ -59,9 +60,9 @@ async function buildConfig() {
   }
   cand.sort((a, b) => b.score - a.score);
   const chosen = [];
-  for (const c of cand.slice(0, 40)) {
-    if (chosen.length >= 8) break;
-    if (chosen.filter(x=>x.proto===c.proto).length >= 4) continue;
+  for (const c of cand.slice(0, 60)) {
+    if (chosen.length >= 12) break;
+    if (chosen.filter(x=>x.proto===c.proto).length >= 6) continue;
     try {
       const r = await getJSON(`https://api.ipquery.io/${c.s.ip}`, 15000);
       const risk = r.risk || {};
@@ -99,6 +100,22 @@ async function buildConfig() {
     '    lazy: false', 'rules:', '  - MATCH,HOME');
   fs.writeFileSync('/tmp/config.yaml', out.join('\n') + '\n');
   console.log(`config written: ${names.length} nodes`);
+  const sub = ['mixed-port: 7890','allow-lan: false','mode: rule','log-level: info','ipv6: false','proxies:'];
+  for (const c of chosen) {
+    const name = `vg-${c.s.country_code}-${c.s.ip}`;
+    sub.push(`  - name: ${name}`,'    type: openvpn',`    server: ${c.s.ip}`,`    port: ${c.port}`,`    proto: ${c.proto}`,'    cipher: AES-128-CBC','    data-ciphers: [AES-128-CBC]','    auth: SHA1','    username: vpn','    password: vpn');
+    for (const tag of ['ca','cert','key']) { sub.push(`    ${tag}: |`); for (const line of block(c.ovpn, tag).split('\n')) sub.push('      '+line); }
+  }
+  sub.push('  - name: render-entry-fallback','    type: vless','    server: notes-sync-3rr7.onrender.com','    port: 443',`    uuid: ${UUID}`,'    network: ws','    tls: true','    servername: notes-sync-3rr7.onrender.com','    ws-opts:',`      path: ${WS_PATH}`,'      headers:','        Host: notes-sync-3rr7.onrender.com');
+  sub.push('proxy-groups:','  - name: HOME-DIRECT','    type: url-test','    tolerance: 50','    proxies:');
+  for (const n of names) sub.push(`      - ${n}`);
+  sub.push('    url: https://www.gstatic.com/generate_204','    interval: 120','    lazy: false',
+    '  - name: ALL-HOME','    type: select','    proxies: [HOME-DIRECT, render-entry-fallback, DIRECT]',
+    'rules:','  - MATCH,ALL-HOME','dns:','  enable: true','  ipv6: false','  enhanced-mode: fake-ip',
+    '  fake-ip-range: 198.18.0.1/16','  default-nameserver: [223.5.5.5, 119.29.29.29]',
+    '  nameserver: [https://dns.alidns.com/dns-query, https://doh.pub/dns-query]',
+    '  proxy-server-nameserver: [https://dns.alidns.com/dns-query]');
+  SUB_YAML = sub.join('\n') + '\n';
 }
 
 function ensureMihomo() {
@@ -115,6 +132,11 @@ async function main() {
   const child = spawn(MIHOMO_BIN, ['-f', '/tmp/config.yaml'], { stdio: 'inherit' });
   child.on('exit', (code) => { console.error('mihomo exited', code); process.exit(1); });
   const server = http.createServer((req, res) => {
+    if (req.url === `/sub/${UUID}` && SUB_YAML) {
+      res.writeHead(200, { 'Content-Type': 'text/yaml', 'Subscription-Userinfo': 'upload=0; download=0; total=0; expire=0' });
+      res.end(SUB_YAML);
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'text/plain' });
     res.end('ok\n');
   });
