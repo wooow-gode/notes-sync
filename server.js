@@ -74,7 +74,7 @@ async function buildConfig() {
     'listeners:', '  - name: vless-in', '    type: vless',
     `    port: ${MIHOMO_PORT}`, '    listen: 127.0.0.1',
     '    users:', '      - username: home', `        uuid: ${UUID}`,
-    `    ws-path: "${WS_PATH}"`, 'proxies:',
+    `    ws-path: "${WS_PATH}"`, '    allow-insecure: true', 'proxies:',
   ];
   const names = [];
   for (const c of chosen) {
