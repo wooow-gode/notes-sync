@@ -93,9 +93,9 @@ async function buildConfig() {
       for (const line of block(c.ovpn, tag).split('\n')) out.push('      ' + line);
     }
   }
-  out.push('proxy-groups:', '  - name: HOME', '    type: url-test', '    tolerance: 50', '    proxies:');
+  out.push('proxy-groups:', '  - name: HOME', '    type: url-test', '    tolerance: 20', '    proxies:');
   for (const n of names) out.push(`      - ${n}`);
-  out.push('    url: https://www.gstatic.com/generate_204', '    interval: 120',
+  out.push('    url: https://www.gstatic.com/generate_204', '    interval: 60',
     '    lazy: false', 'rules:', '  - MATCH,HOME');
   fs.writeFileSync('/tmp/config.yaml', out.join('\n') + '\n');
   console.log(`config written: ${names.length} nodes`);
